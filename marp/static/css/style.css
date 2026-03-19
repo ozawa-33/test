@@ -1,0 +1,290 @@
+/* ============================================================
+   Reset & Base
+   ============================================================ */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  font-size: 14px;
+  background: #f0f2f5;
+  color: #333;
+}
+
+/* ============================================================
+   Header
+   ============================================================ */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  background: #1e2430;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+
+.app-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+
+.header-center,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-right label {
+  color: #ccc;
+  font-size: 13px;
+}
+
+#theme-select {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #2e3548;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+#theme-select:focus {
+  box-shadow: 0 0 0 2px #4e8ef7;
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, opacity .15s, transform .1s;
+  user-select: none;
+  text-decoration: none;
+}
+
+.btn:active {
+  transform: scale(.97);
+}
+
+.btn-primary {
+  background: #4e8ef7;
+  color: #fff;
+}
+.btn-primary:hover {
+  background: #3a7ae0;
+}
+
+.btn-secondary {
+  background: #2e3548;
+  color: #e0e6f0;
+}
+.btn-secondary:hover {
+  background: #3a4260;
+}
+
+.btn-add {
+  background: #27ae60;
+  color: #fff;
+  font-size: 15px;
+  padding: 10px 28px;
+  border-radius: 30px;
+  box-shadow: 0 3px 10px rgba(39,174,96,.3);
+}
+.btn-add:hover {
+  background: #1e9452;
+}
+
+.btn-danger {
+  background: #e74c3c;
+  color: #fff;
+}
+.btn-danger:hover {
+  background: #c0392b;
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+/* ============================================================
+   Slide List
+   ============================================================ */
+.slide-list {
+  padding: 24px 24px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ============================================================
+   Slide Card
+   ============================================================ */
+.slide-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.1);
+  overflow: hidden;
+  border: 1px solid #dde3ef;
+}
+
+.slide-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #f7f9fc;
+  border-bottom: 1px solid #dde3ef;
+}
+
+.slide-label {
+  font-weight: 700;
+  font-size: 13px;
+  color: #555;
+}
+
+.slide-card-body {
+  display: flex;
+  height: 420px;
+}
+
+/* ============================================================
+   Editor Pane
+   ============================================================ */
+.editor-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #dde3ef;
+}
+
+.slide-textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 14px 16px;
+  font-family: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1a1a2e;
+  background: #fafbfd;
+  tab-size: 2;
+}
+
+.slide-textarea::placeholder {
+  color: #aab;
+}
+
+/* ============================================================
+   Preview Pane
+   ============================================================ */
+.preview-pane {
+  flex: 1;
+  position: relative;
+  background: #e8ebf2;
+  overflow: hidden;
+}
+
+.preview-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* iframe は absolute 配置。実サイズは Marp デフォルト (1280x960 = 4:3).
+   transform は JS で translate + scale を設定して中央表示する. */
+.preview-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 960px;
+  border: none;
+  transform-origin: top left;
+  background: #fff;
+  box-shadow: 0 4px 20px rgba(0,0,0,.25);
+}
+
+.preview-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255,255,255,.9);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #555;
+  pointer-events: none;
+}
+
+/* ============================================================
+   Add Button Row
+   ============================================================ */
+.add-btn-row {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0 12px;
+}
+
+/* ============================================================
+   Footer
+   ============================================================ */
+.app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 24px;
+  background: #1e2430;
+  border-top: 1px solid #2e3548;
+  box-shadow: 0 -2px 8px rgba(0,0,0,.35);
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 768px) {
+  .slide-card-body {
+    flex-direction: column;
+    height: auto;
+  }
+  .editor-pane {
+    border-right: none;
+    border-bottom: 1px solid #dde3ef;
+  }
+  .slide-textarea {
+    height: 200px;
+  }
+  .preview-pane {
+    height: 280px;
+  }
+}

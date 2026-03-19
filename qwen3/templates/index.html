@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音声クローニング - Qwen3 TTS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="text-center mb-5">
+                    <h1 class="display-4 text-primary">
+                        <i class="fas fa-microphone-alt me-3"></i>
+                        音声クローニング
+                    </h1>
+                    <p class="lead text-muted">Qwen3 TTSを使用して、任意の音声で文章を読み上げます</p>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages() %}
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <div class="row">
+                    <!-- 左側: アップロードと設定 -->
+                    <div class="col-md-6">
+                        <div class="card shadow-sm mb-4">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-upload me-2"></i>
+                                    音声ファイルアップロード
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data">
+                                    <div class="mb-3">
+                                        <label for="audio-file" class="form-label">音声ファイルを選択</label>
+                                        <input type="file" class="form-control" id="audio-file" name="file" 
+                                               accept=".wav,.mp3,.flac,.m4a" required>
+                                        <div class="form-text">対応形式: WAV, MP3, FLAC, M4A（最大16MB）</div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fas fa-cloud-upload-alt me-2"></i>
+                                        アップロード
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-success text-white">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-cogs me-2"></i>
+                                    音声生成設定
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="voice-form">
+                                    <div class="mb-3">
+                                        <label for="ref-audio" class="form-label">参照音声を選択</label>
+                                        <div class="input-group">
+                                            <select class="form-select" id="ref-audio" name="ref_audio" required>
+                                                <option value="">― 音声ファイルを選択してください ―</option>
+                                                {% for item in audio_list %}
+                                                    <option value="{{ item.filename }}"
+                                                            {% if item.filename == 'sample.wav' or (default_audio == item.filename and 'sample.wav' not in available_audios) %}selected{% endif %}>
+                                                        {{ item.label }}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="button" class="btn btn-outline-danger" id="delete-audio-btn" title="選択中のファイルを削除">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mt-1">
+                                            <div class="form-text">クローンしたい音声を選択してください</div>
+                                            <button type="button" class="btn btn-link btn-sm text-danger p-0" id="clear-uploads-btn">
+                                                <i class="fas fa-times-circle me-1"></i>アップロード初期化（sample.wav保持）
+                                            </button>
+                                        </div>
+
+                                        <!-- 音声ファイル名前編集エリア -->
+                                        <div id="rename-audio-area" class="mt-2 d-none">
+                                            <label class="form-label small fw-semibold">
+                                                <i class="fas fa-tag me-1 text-secondary"></i>表示名の編集
+                                            </label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="text" class="form-control" id="voice-name-input"
+                                                       placeholder="例: 山田さん"
+                                                       title="括弧の左に表示される名前">
+                                                <button type="button" class="btn btn-outline-primary" id="save-name-btn">
+                                                    <i class="fas fa-save me-1"></i>保存
+                                                </button>
+                                            </div>
+                                            <div class="form-text text-truncate" id="voice-filename-label" title=""></div>
+                                            <div class="form-text">名前を入力すると「山田さん（xxxx.wav）」形式で表示されます</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="input-text" class="form-label">読み上げテキスト</label>
+                                        <textarea class="form-control" id="input-text" name="text" rows="4" 
+                                                  placeholder="ここに読み上げたいテキストを入力してください..." required>こんにちは、いかがお過ごしでしょうか？ 最近の生成AIの進化は著しくて、こんなふうに簡単に声を真似することもできるんですよ。すごい時代になりましたね。</textarea>
+                                        <div class="form-text">日本語で入力してください</div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="output-filename" class="form-label">出力ファイル名</label>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="output-filename"
+                                                   placeholder="例: cloned_voice" value="cloned_voice">
+                                            <span class="input-group-text">.mp3</span>
+                                        </div>
+                                        <div class="form-text">ダウンロード時のファイル名を指定できます</div>
+                                    </div>
+
+                                    <button type="submit" class="btn btn-success w-100" id="generate-btn">
+                                        <i class="fas fa-magic me-2"></i>
+                                        音声を生成
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右側: 結果表示 -->
+                    <div class="col-md-6">
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-volume-up me-2"></i>
+                                    生成結果
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <!-- ローディング表示 -->
+                                <div id="loading" class="text-center d-none">
+                                    <div class="spinner-border text-primary mb-3" role="status">
+                                        <span class="visually-hidden">生成中...</span>
+                                    </div>
+                                    <p>音声を生成しています。しばらくお待ちください...</p>
+                                </div>
+
+                                <!-- エラー表示 -->
+                                <div id="error-message" class="alert alert-danger d-none" role="alert">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    <span id="error-text"></span>
+                                </div>
+
+                                <!-- 結果表示 -->
+                                <div id="result" class="d-none">
+                                    <div class="mb-3">
+                                        <h6>生成されたテキスト:</h6>
+                                        <div class="bg-light p-2 rounded" id="generated-text"></div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <h6>音声プレーヤー:</h6>
+                                        <audio id="audio-player" controls class="w-100">
+                                            您的浏览器不支持音频播放。
+                                        </audio>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <div class="row text-center">
+                                            <div class="col-6">
+                                                <small class="text-muted">再生時間</small>
+                                                <div id="audio-duration" class="fw-bold"></div>
+                                            </div>
+                                            <div class="col-6">
+                                                <small class="text-muted">サンプルレート</small>
+                                                <div id="sample-rate" class="fw-bold"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-grid">
+                                        <button class="btn btn-outline-primary" id="download-btn">
+                                            <i class="fas fa-download me-2"></i>
+                                            音声ファイルをダウンロード
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 初期メッセージ -->
+                                <div id="initial-message" class="text-center text-muted">
+                                    <i class="fas fa-info-circle mb-3 fa-3x"></i>
+                                    <p>左側でテキストを入力し、「音声を生成」ボタンを押してください。</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script>
+        // 現在の生成ファイル情報を保持
+        let currentAudioFile = null;
+        let currentDownloadName = null;
+
+        document.getElementById('voice-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const text = document.getElementById('input-text').value.trim();
+            const refAudio = document.getElementById('ref-audio').value;
+            const outputFilename = document.getElementById('output-filename').value.trim();
+            
+            if (!text) {
+                showError('テキストを入力してください');
+                return;
+            }
+            
+            if (!refAudio) {
+                showError('参照音声を選択してください');
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text,
+                        ref_audio: refAudio,
+                        output_filename: outputFilename
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showResult(data);
+                } else {
+                    showError(data.error || 'エラーが発生しました');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('通信エラーが発生しました');
+            }
+        });
+        
+        function showLoading() {
+            document.getElementById('initial-message').classList.add('d-none');
+            document.getElementById('result').classList.add('d-none');
+            document.getElementById('error-message').classList.add('d-none');
+            document.getElementById('loading').classList.remove('d-none');
+            document.getElementById('generate-btn').disabled = true;
+        }
+        
+        function showResult(data) {
+            document.getElementById('loading').classList.add('d-none');
+            document.getElementById('error-message').classList.add('d-none');
+            document.getElementById('generate-btn').disabled = false;
+            
+            currentAudioFile = data.audio_file;
+            currentDownloadName = data.download_name || data.audio_file;
+
+            document.getElementById('generated-text').textContent = data.text;
+            document.getElementById('audio-duration').textContent = data.duration + '秒';
+            document.getElementById('sample-rate').textContent = data.sample_rate + 'Hz';
+            
+            const audioPlayer = document.getElementById('audio-player');
+            audioPlayer.src = `/play/${data.audio_file}?t=${Date.now()}`;
+            
+            const downloadBtn = document.getElementById('download-btn');
+            downloadBtn.onclick = () => {
+                const name = encodeURIComponent(currentDownloadName);
+                window.open(`/download/${currentAudioFile}?name=${name}`, '_blank');
+            };
+            
+            document.getElementById('result').classList.remove('d-none');
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').classList.add('d-none');
+            document.getElementById('result').classList.add('d-none');
+            document.getElementById('generate-btn').disabled = false;
+            document.getElementById('error-text').textContent = message;
+            document.getElementById('error-message').classList.remove('d-none');
+        }
+
+        // 定期的に音声リストを更新
+        document.addEventListener('DOMContentLoaded', function() {
+            refreshAudioList();
+
+            // 参照音声変更時に名前編集エリアを更新
+            document.getElementById('ref-audio').addEventListener('change', updateRenameArea);
+
+            // 名前保存ボタン
+            document.getElementById('save-name-btn').addEventListener('click', async function() {
+                const select = document.getElementById('ref-audio');
+                const filename = select.value;
+                const newName = document.getElementById('voice-name-input').value.trim();
+                if (!filename) return;
+                try {
+                    const res = await fetch('/rename_audio', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ filename, name: newName })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        await refreshAudioList(filename);
+                    } else {
+                        alert('名前の更新に失敗しました: ' + data.error);
+                    }
+                } catch (e) {
+                    alert('通信エラー');
+                }
+            });
+        });
+        
+        async function refreshAudioList(selectAfterRefresh) {
+            try {
+                const response = await fetch('/api/audios');
+                const data = await response.json();
+                
+                const select = document.getElementById('ref-audio');
+                const prevValue = selectAfterRefresh || select.value;
+                
+                // プレースホルダー以外を削除
+                while (select.children.length > 1) {
+                    select.removeChild(select.lastChild);
+                }
+                
+                // 新しいオプションを追加
+                data.audios.forEach(audio => {
+                    const option = document.createElement('option');
+                    option.value = audio.filename;
+                    option.textContent = audio.label;
+                    select.appendChild(option);
+                });
+
+                // 選択復元: 前の値 > sample.wav > 最初の項目
+                const filenames = data.audios.map(a => a.filename);
+                if (prevValue && filenames.includes(prevValue)) {
+                    select.value = prevValue;
+                } else if (filenames.includes('sample.wav')) {
+                    select.value = 'sample.wav';
+                } else if (filenames.length > 0) {
+                    select.value = filenames[0];
+                }
+
+                updateRenameArea();
+                
+            } catch (error) {
+                console.error('Failed to refresh audio list:', error);
+            }
+        }
+
+        function updateRenameArea() {
+            const select = document.getElementById('ref-audio');
+            const filename = select.value;
+            const renameArea = document.getElementById('rename-audio-area');
+            const voiceNameInput = document.getElementById('voice-name-input');
+            const voiceFilenameLabel = document.getElementById('voice-filename-label');
+
+            if (!filename || filename === 'sample.wav') {
+                renameArea.classList.add('d-none');
+                return;
+            }
+
+            renameArea.classList.remove('d-none');
+
+            // 選択中のラベルからカスタム名を抽出（…（filename）の形式）
+            const selectedOption = select.options[select.selectedIndex];
+            const label = selectedOption ? selectedOption.textContent.trim() : '';
+            const match = label.match(/^(.+?)（(.+)）$/);
+            if (match && match[1] !== '') {
+                voiceNameInput.value = match[1].trim();
+            } else {
+                voiceNameInput.value = '';
+            }
+            voiceFilenameLabel.textContent = `対象ファイル: ${filename}`;
+            voiceFilenameLabel.title = filename;
+        }
+
+        // 選択中のアップロードファイルを削除
+        document.getElementById('delete-audio-btn').addEventListener('click', async function() {
+            const select = document.getElementById('ref-audio');
+            const filename = select.value;
+            if (!filename) {
+                alert('削除するファイルを選択してください');
+                return;
+            }
+            if (!confirm(`"${filename}" を削除しますか？`)) return;
+
+            try {
+                const res = await fetch(`/delete_upload/${encodeURIComponent(filename)}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    await refreshAudioList();
+                } else {
+                    alert('削除失敗: ' + data.error);
+                }
+            } catch (e) {
+                alert('通信エラー');
+            }
+        });
+
+        // アップロード済みファイルをすべて初期化（sample.wav保持）
+        document.getElementById('clear-uploads-btn').addEventListener('click', async function() {
+            if (!confirm('アップロード済みファイルをすべて削除しますか？\n（sample.wavは保持されます）')) return;
+            try {
+                const res = await fetch('/clear_uploads', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    await refreshAudioList();
+                    alert(data.message);
+                } else {
+                    alert('初期化失敗: ' + data.error);
+                }
+            } catch (e) {
+                alert('通信エラー');
+            }
+        });
+    </script>
+</body>
+</html>

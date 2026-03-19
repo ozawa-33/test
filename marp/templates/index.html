@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marp スライドエディター</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div class="header-left">
+      <span class="app-title">🗂 Marp Slide Editor</span>
+    </div>
+    <div class="header-center">
+      <label class="btn btn-secondary" title="Markdown ファイルを読み込む">
+        📂 .md 読み込み
+        <input type="file" id="md-file-input" accept=".md,.markdown" style="display:none" />
+      </label>
+    </div>
+    <div class="header-right">
+      <label for="theme-select">テーマ：</label>
+      <select id="theme-select">
+        <option value="default">default</option>
+        <option value="gaia">gaia</option>
+        <option value="uncover">uncover</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- スライドリスト -->
+  <main class="slide-list" id="slide-list">
+    <!-- カードは JS で動的に挿入 -->
+  </main>
+
+  <!-- 追加ボタン -->
+  <div class="add-btn-row">
+    <button id="add-slide-btn" class="btn btn-add" title="スライドを追加">＋ スライドを追加</button>
+  </div>
+
+  <!-- フッター -->
+  <footer class="app-footer">
+    <button id="export-md-btn" class="btn btn-secondary">⬇ Markdown 出力</button>
+    <button id="export-pdf-btn" class="btn btn-primary">📄 PDF 出力</button>
+  </footer>
+
+  <!-- スライドカードのテンプレート -->
+  <template id="slide-card-template">
+    <div class="slide-card" data-id="">
+      <div class="slide-card-header">
+        <span class="slide-label"></span>
+        <button class="btn btn-danger btn-sm delete-btn" title="このスライドを削除">✕</button>
+      </div>
+      <div class="slide-card-body">
+        <div class="editor-pane">
+          <textarea class="slide-textarea" placeholder="ここに Markdown を入力...
+例:
+# スライドタイトル
+
+- 項目 1
+- 項目 2
+- 項目 3"></textarea>
+        </div>
+        <div class="preview-pane">
+          <div class="preview-wrapper">
+            <iframe class="preview-iframe" title="プレビュー"></iframe>
+            <div class="preview-loading" style="display:none">⏳ レンダリング中...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
